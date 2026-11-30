@@ -61,7 +61,7 @@ It was scored on 79 captures (run0041 was left out: it is a loss capture in whic
 All four cut-offs flag exactly the same causes on every pilot capture.
 The pilot set is far from any of them: the highest z-score on a healthy capture is 0.18, and every problem capture has a z-score above 10.
 The two errors (run0030 and run0060: loss diagnosed as dns) do not depend on the cut-off.
-Freeze z = 3.5 (the standard value; all cut-offs tied on the pilot).
+On the pilot set, every cut-off from 2.5 to 4.0 gave the same accuracy (97.5%) and no false alarms, so we kept the standard value 3.5 [Iglewicz & Hoaglin].
 It is also the value from the proposal and the default in `scorer.py`, `run.py` and the dashboard.
 
 Frozen values:
