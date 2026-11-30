@@ -7,10 +7,22 @@ EE-353 Computer Networks, NUST SEECS. Muhammad Aizaz Wajid, Amna Mirza.
     pip install -r requirements.txt
     sudo apt install -y tcpdump tshark ethtool curl dnsutils
 
+## Lab
+Three Linux network namespaces on one machine:
+
+    cli (client 10.0.0.1)  <->  br (bridge, forwards only)  <->  srv (server 10.0.0.2)
+
+The server namespace runs the lab DNS server (`lab/dns_server.py`) and web server (`lab/slow_http.py`).
+Delay and loss are injected with `tc netem` in the bridge, on the port that sends server -> client traffic.
+They are not injected on the server itself: netem loss on the sending host is reported back to its TCP,
+which then resends at once as if nothing was lost (netem documentation, "Caveats").
+Captures recorded before 1 Dec used netem on the server (`data/old_lab_*`) and are not used in the final results.
+
 ## Run
-    sudo ./lab/lab_setup.sh                                  # create client + server
+    sudo ./lab/lab_setup.sh                                  # create client, bridge and server
     sudo ./lab/run_one.sh test run001 dns high small         # one labelled capture
-    sudo ./lab/run_batch.sh pilot 5 small                    # many captures
+    sudo ./lab/run_batch.sh pilot 5 small                    # 5 healthy + 60 faulty captures
+    sudo ./lab/run_healthy.sh exp1_ref 200                   # 200 healthy captures
     python -m flowlens.run data/pilot                        # measure + B1 + FlowLens + scores
     python -m flowlens.evaluate data/pilot/measurements.csv # B1 vs FlowLens: F1, false alarms, McNemar
 
@@ -86,8 +98,18 @@ Frozen values:
 - DNS is scored after taking off one RTT and any resend wait
 - Fewer than 5 healthy reference values: FlowLens uses the built-in healthy values
 - Healthy reference for the final experiments: `--reference results/exp1_ref_measurements.csv`
-  (200 healthy captures in `data/exp1_ref`, recorded on 30 Nov; not used for tuning or testing)
+  (200 healthy captures in `data/exp1_ref`, recorded with the bridge lab; not used for tuning or testing)
 - B1 limits (unchanged): DNS > **200 ms**, RTT > **100 ms**, server wait > **300 ms**, **any retransmission** (1 or more) is loss
+
+## Data quality rules
+These captures are left out of the scores, for both methods, by `run.py`, `evaluate.py` and `plots.py`:
+- **No loss seen:** a loss capture with 0 retransmissions and 0 SYN resends. Loss was switched on, but no packet happened to be dropped, so there is nothing to find.
+- **Clock jump:** the packets' total time is more than 50 ms longer than curl's own total time (`clock_jump` in `scorer.py`).
+  tcpdump stamps packets with the wall clock, which WSL2 sometimes moves forward when it syncs with Windows.
+  curl uses a clock that never jumps, and its times include its own overhead, so the packets can never honestly take longer than curl says.
+  Example: in an old capture (run0092) the packets showed 935 ms of DNS while curl measured 155 ms.
+
+The evaluator prints every left-out capture with its reason.
 
 ## Folders
 - flowlens/ : pcap reader, measurements, baseline B1, FlowLens (scorer.py)

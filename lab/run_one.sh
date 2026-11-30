@@ -9,17 +9,19 @@
 #   size      small (10 KB) | large (5 MB)
 #
 # Example: sudo ./run_one.sh test run001 dns high small
-# Output:  ~/flowlens/data/test/run001.pcap  and  run001.json (the answer file)
+# Output:  data/test/run001.pcap  and  run001.json (the answer file),
+#          in the repository folder, wherever it was cloned
 
 set -u
 SET=$1; NAME=$2; PROBLEM=$3; SEV=$4; SIZE=$5
 
 LAB="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "$LAB/.." && pwd)"
 REAL_USER="${SUDO_USER:-$USER}"
 USER_HOME="$(getent passwd "$REAL_USER" | cut -d: -f6)"
-PY="$USER_HOME/flenv/bin/python"
-OUT="$USER_HOME/flowlens/data/$SET"
-mkdir -p "$OUT"; chown "$REAL_USER": "$USER_HOME/flowlens/data" "$OUT"
+PY="${FLOWLENS_PY:-$USER_HOME/flenv/bin/python}"   # Python of the venv (needs dnslib)
+OUT="$REPO/data/$SET"
+mkdir -p "$OUT"; chown "$REAL_USER": "$REPO/data" "$OUT"
 
 # ---- severity table (Table 3 of the proposal) ----
 declare -A LOSS=([low]=1 [med]=5 [high]=10)          # %
@@ -37,8 +39,12 @@ case "$PROBLEM" in
   *) echo "unknown problem: $PROBLEM"; exit 1 ;;
 esac
 
+# Faults are applied in the bridge namespace on veth-bc (server -> client
+# direction), not on the server itself: see lab_setup.sh.
+FAULT_NS=br; FAULT_DEV=veth-bc
+
 # ---- 1. clean start ----
-ip netns exec srv tc qdisc del dev veth-srv root 2>/dev/null
+ip netns exec $FAULT_NS tc qdisc del dev $FAULT_DEV root 2>/dev/null
 pkill -f dns_server.py 2>/dev/null; pkill -f slow_http.py 2>/dev/null
 sleep 0.3
 
@@ -49,9 +55,11 @@ ip netns exec srv "$PY" "$LAB/slow_http.py" --delay "$SRV_MS" >/dev/null 2>&1 &
 HTTP_PID=$!
 sleep 1
 
-# ---- 3. inject the network fault (server -> client direction) ----
+# ---- 3. inject the network fault (server -> client direction, on the bridge) ----
+# limit 100000: room for every packet in flight, so a long delay never drops
+# packets by itself (netem's default queue is only 1000 packets)
 if [ -n "$NETEM" ]; then
-  ip netns exec srv tc qdisc add dev veth-srv root netem $NETEM
+  ip netns exec $FAULT_NS tc qdisc add dev $FAULT_DEV root netem limit 100000 $NETEM
 fi
 
 # ---- 4. capture on the client ----
@@ -69,7 +77,7 @@ sleep 1
 
 # ---- 6. stop and clean up ----
 kill -INT $TCPDUMP_PID 2>/dev/null; wait $TCPDUMP_PID 2>/dev/null
-ip netns exec srv tc qdisc del dev veth-srv root 2>/dev/null
+ip netns exec $FAULT_NS tc qdisc del dev $FAULT_DEV root 2>/dev/null
 kill $DNS_PID $HTTP_PID 2>/dev/null; wait $DNS_PID $HTTP_PID 2>/dev/null
 
 # ---- 7. answer file ----
@@ -82,6 +90,7 @@ cat > "$OUT/$NAME.json" <<EOF
   "unit": "$UNIT",
   "size": "$SIZE",
   "netem": "$NETEM",
+  "fault_at": "$FAULT_NS/$FAULT_DEV",
   "dns_delay_ms": $DNS_MS,
   "server_delay_ms": $SRV_MS,
   "time": "$(date -Iseconds)",

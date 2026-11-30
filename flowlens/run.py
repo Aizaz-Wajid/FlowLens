@@ -19,7 +19,7 @@ import sys
 
 from .measure import measure_pcap, COLUMNS
 from .baseline import b1_diagnose
-from .evaluate import loss_unobserved
+from .evaluate import loss_unobserved, clock_jump
 from .scorer import (fit_reference, load_reference, same_file,
                      diagnose as fl_diagnose, NO_EVIDENCE)
 
@@ -99,7 +99,7 @@ def main(folder, z_limit=3.5, reference=None):
     ref = fit_reference(ref_rows)
 
     # pass 2: diagnose and print
-    all_rows, b1_pairs, fl_pairs, no_dns, no_loss = [], [], [], [], []
+    all_rows, b1_pairs, fl_pairs, no_dns, no_loss, jumps = [], [], [], [], [], []
     print(f"{'capture':10} {'truth':14} {'B1':8} {'FlowLens':8} {'dns':>6} {'rtt':>6} "
           f"{'setup':>6} {'ttfb':>6} {'srvwait':>7} {'retx':>4} {'total':>6}   "
           f"curl dns/conn/ttfb (ms)")
@@ -109,6 +109,7 @@ def main(folder, z_limit=3.5, reference=None):
             d = fl_diagnose(r, ref, z_limit)
             r["fl"], r["fl_all"], r["fl_dns"] = d["cause"], d["flagged"], d["dns"]
             r["truth"] = truth
+            r["curl_total_s"] = curl.get("total_s") if curl else None   # for clock_jump
             all_rows.append(r)
         if main_row is None:
             print(f"{name:10} {label:14} no TCP connection found")
@@ -126,17 +127,24 @@ def main(folder, z_limit=3.5, reference=None):
             # loss was switched on but no packet was dropped: nothing to find
             print(f"{'':10} ^ no loss observed (0 retransmissions), left out of scores")
             no_loss.append(name)
+        elif clock_jump(r):
+            # the packet timestamps jumped forward: the times are not real
+            print(f"{'':10} ^ clock jump (packets {(r['total_s'] - r['curl_total_s']) * 1000:.0f} ms "
+                  "longer than curl), left out of scores")
+            jumps.append(name)
         elif truth != "?":
             b1_pairs.append((truth, r["b1"]))
             fl_pairs.append((truth, r["fl"]))
     if no_loss:
         print(f"\nNo loss observed in {len(no_loss)} loss capture(s), not scored: "
               + ", ".join(no_loss))
+    if jumps:
+        print(f"\nClock jump in {len(jumps)} capture(s), not scored: " + ", ".join(jumps))
     if no_dns:
         print(f"\nFlowLens DNS: {NO_EVIDENCE} in " + ", ".join(no_dns))
 
     with open(out, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=COLUMNS + ["truth", "b1", "b1_all",
+        w = csv.DictWriter(f, fieldnames=COLUMNS + ["curl_total_s", "truth", "b1", "b1_all",
                                                     "fl", "fl_all", "fl_dns"])
         w.writeheader()
         for r in all_rows:

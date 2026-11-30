@@ -26,7 +26,7 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker
 import pandas as pd
 
-from flowlens.evaluate import loss_unobserved
+from flowlens.evaluate import loss_unobserved, clock_jump
 
 PROBLEMS = ["healthy", "dns", "delay", "server", "loss"]
 
@@ -54,7 +54,8 @@ def main_transactions(df):
     idx = df.groupby("capture_id")["bytes"].idxmax()
     main = df.loc[idx].reset_index(drop=True)
     truth = main["truth"].fillna("?").astype(str)
-    skip = (truth == "?") | main.apply(lambda r: loss_unobserved(r.to_dict()), axis=1)
+    skip = (truth == "?") | main.apply(
+        lambda r: loss_unobserved(r.to_dict()) or clock_jump(r.to_dict()), axis=1)
     skipped = sorted(main.loc[skip, "capture_id"].astype(str))
     return main[~skip].reset_index(drop=True), skipped
 

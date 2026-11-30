@@ -4,8 +4,11 @@ Usage:
     python -m flowlens.evaluate data/practice/measurements.csv [--out results]
 
 One row per capture is used: the transaction with the most bytes (the web
-visit).  Captures with no truth ("?") and loss captures where no loss was
-observed (0 retransmissions, 0 SYN resends) are left out, same as run.py.
+visit).  Left out, the same way in run.py and plots.py:
+  - captures with no truth ("?"),
+  - loss captures where no loss was observed (no data, SYN or DNS resend),
+  - captures with a clock jump: the packets' total time is more than 50 ms
+    longer than curl's own total time (see clock_jump).
 
 FlowLens answers are taken from the CSV's fl column by default.  With
 --reference, FlowLens is run again on every scored capture, learning what
@@ -26,20 +29,40 @@ import math
 import os
 from collections import defaultdict
 
-from .scorer import fit_reference, load_reference, same_file, diagnose as fl_diagnose
+from .scorer import (fit_reference, load_reference, same_file, clock_jump,
+                     diagnose as fl_diagnose)
 
 CAUSES = ["healthy", "dns", "delay", "server", "loss"]
 METHODS = {"B1": "b1", "FlowLens": "fl"}       # name -> CSV column
 
 
 def loss_unobserved(row):
-    """True for a loss capture where no packet was actually resent."""
-    num = lambda v: float(v) if v not in (None, "") else 0.0
-    return row["truth"] == "loss" and not (num(row["retx_count"]) or num(row["syn_retx"]))
+    """True for a loss capture where no packet was actually resent
+    (no data retransmission, no resent SYN, no resent DNS query)."""
+    def num(v):
+        try:
+            v = float(v)
+        except (TypeError, ValueError):
+            return 0.0
+        return 0.0 if v != v else v          # NaN (missing in pandas) -> 0
+    return row["truth"] == "loss" and not (num(row.get("retx_count")) or num(row.get("syn_retx"))
+                                           or num(row.get("dns_retx")))
+
+
+def skip_reason(row):
+    """Why a capture is left out of the scores, or None if it is scored."""
+    if row["truth"] in ("", "?"):
+        return "no answer file"
+    if loss_unobserved(row):
+        return "no loss seen"
+    if clock_jump(row):
+        return "clock jump"
+    return None
 
 
 def main_rows(path):
-    """measurements.csv -> (scored rows, one per capture; skipped capture ids)."""
+    """measurements.csv -> (scored rows, one per capture;
+    skipped captures as "capture_id (reason)")."""
     best = {}
     with open(path, newline="") as f:
         for r in csv.DictReader(f):
@@ -49,8 +72,9 @@ def main_rows(path):
     rows, skipped = [], []
     for cid in sorted(best):
         r = best[cid][1]
-        if r["truth"] in ("", "?") or loss_unobserved(r):
-            skipped.append(cid)
+        reason = skip_reason(r)
+        if reason:
+            skipped.append(f"{cid} ({reason})")
         else:
             rows.append(r)
     return rows, skipped
@@ -188,7 +212,7 @@ def main(argv=None):
            "test": test, "statistic": stat, "p_value": p}]
     print(f"\nMcNemar B1 vs FlowLens: both right {mc[0]['both_right']}, only B1 right {only_b1}, "
           f"only FlowLens right {only_fl}, both wrong {mc[0]['both_wrong']}")
-    print(f"  {test} test, p = {p:.4f}"
+    print(f"  {test} test, " + ("p < 0.0001" if p < 0.0001 else f"p = {p:.4f}")
           + ("  (difference is significant at 0.05)" if p < 0.05 else "  (not significant at 0.05)"))
 
     write_csv(os.path.join(a.out, "eval_per_cause.csv"), cause_rows, list(cause_rows[0]))

@@ -100,13 +100,36 @@ def fit_reference(healthy_rows, min_count=MIN_HEALTHY):
     return ref
 
 
+CLOCK_JUMP_S = 0.05     # packets may not take this much longer than curl says
+
+
+def clock_jump(row):
+    """True if the capture's timestamps jumped forward during the capture.
+
+    curl times the visit with a clock that never jumps, and its times include
+    curl's own overhead, so the packets can never honestly take longer than
+    curl's total time.  tcpdump stamps packets with the wall clock, which WSL2
+    sometimes moves forward when it syncs with Windows.  If the packets' total
+    time is more than CLOCK_JUMP_S longer than curl's, the timestamps are wrong
+    and the capture is left out for both methods.  Rows without curl's time
+    (older CSVs, captures without an answer file) are never left out."""
+    def num(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+    pcap, curl = num(row.get("total_s")), num(row.get("curl_total_s"))
+    return pcap is not None and curl is not None and pcap - curl > CLOCK_JUMP_S
+
+
 def load_reference(path):
     """Healthy rows for fit_reference(), read from a measurements CSV.
 
     One row per capture: the transaction with the most bytes (the web visit).
     If the CSV has a truth column, only captures with truth "healthy" are
     used; without one (e.g. output of `python -m flowlens --csv`), every
-    capture in the file is taken to be healthy."""
+    capture in the file is taken to be healthy.  Captures with a clock jump
+    (see clock_jump) are left out."""
     best = {}
     with open(path, newline="") as f:
         reader = csv.DictReader(f)
@@ -118,7 +141,7 @@ def load_reference(path):
             cid = r["capture_id"]
             if cid not in best or b > best[cid][0]:
                 best[cid] = (b, r)
-    return [r for _, r in best.values()]
+    return [r for _, r in best.values() if not clock_jump(r)]
 
 
 def same_file(a, b):
