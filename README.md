@@ -61,15 +61,16 @@ It was scored on 79 captures (run0041 was left out: it is a loss capture in whic
 All four cut-offs flag exactly the same causes on every pilot capture.
 The pilot set is far from any of them: the highest z-score on a healthy capture is 0.18, and every problem capture has a z-score above 10.
 The two errors (run0030 and run0060: loss diagnosed as dns) do not depend on the cut-off.
-Because accuracy and false alarms tie, **3.5** is kept: it is the value from the proposal, and it is already the default in `scorer.py`, `run.py` and the dashboard.
+Freeze z = 3.5 (the standard value; all cut-offs tied on the pilot).
+It is also the value from the proposal and the default in `scorer.py`, `run.py` and the dashboard.
 
 Frozen values:
-- FlowLens z cut-off: **3.5** (a measurement is flagged when z > 3.5)
-- Smallest spread: 5 ms for times, 1 packet for `retx_count`
+- FlowLens z cut-off: **z = 3.5** (a measurement is flagged when z > 3.5)
+- Minimum spreads: **5 ms** for times, **1 packet** for `retx_count`
 - A resent SYN always counts as loss evidence
 - Fewer than 5 healthy reference values: FlowLens uses the built-in healthy values
 - Healthy reference for the final experiments: `--reference results/pilot_measurements.csv`
-- B1 limits (unchanged): DNS > 200 ms, RTT > 100 ms, server wait > 300 ms, retransmissions ≥ 1
+- B1 limits (unchanged): DNS > **200 ms**, RTT > **100 ms**, server wait > **300 ms**, **any retransmission** (1 or more) is loss
 
 ## Folders
 - flowlens/ : pcap reader, measurements, baseline B1, FlowLens (scorer.py)
