@@ -47,7 +47,7 @@ Every capture in the tested set, including its healthy ones, is used only for te
 - Without `--reference`, nothing changes: the pilot results stay as they are.
 
 ## Frozen limits for final experiments
-These limits were chosen using only `results/pilot_measurements.csv`, and they stay fixed for the final experiments.
+These limits were chosen using only the pilot set (`results/pilot_measurements.csv`), and they stay fixed for the final experiments.
 FlowLens learned "healthy" from the pilot set's 20 healthy captures.
 It was scored on 79 captures (run0041 was left out: it is a loss capture in which no loss was seen).
 
@@ -64,12 +64,29 @@ The two errors (run0030 and run0060: loss diagnosed as dns) do not depend on the
 On the pilot set, every cut-off from 2.5 to 4.0 gave the same accuracy (97.5%) and no false alarms, so we kept the standard value 3.5 [Iglewicz & Hoaglin].
 It is also the value from the proposal and the default in `scorer.py`, `run.py` and the dashboard.
 
+### Two fixes after Stage 2 (1 Dec)
+The table above is from the Stage 2 code. Two fixes from the Stage 2 plan were then added:
+- **A resent DNS query is loss evidence.** In run0030 and run0060 a DNS packet was lost, the client waited its 5 s timeout and asked again, so DNS looked slow. `measure.py` now counts resent DNS queries (`dns_retx`) and the time spent waiting to resend (`dns_retx_time_s`). FlowLens treats a resent DNS query like a resent SYN, and the waiting time counts as loss, not DNS.
+- **DNS is checked against RTT.** In delay runs the DNS answer crosses the same delayed link, so DNS time grows too. FlowLens now scores DNS on the time beyond one RTT and beyond any resend wait (`dns_extra` in `scorer.py`), so a long path is not also blamed on DNS.
+
+Pilot check after the fixes (z = 3.5, healthy learned from the pilot set): FlowLens 79/79 = 100%, B1 64/79 = 81.0%, no false alarms for either, and no delay capture flags DNS any more.
+This only shows that the fixes work: the pilot set was used for tuning, so it is not a test result.
+
+Reproduce (needs the pilot pcaps in `data/pilot`):
+
+    python -m flowlens.run data/pilot
+    python -m flowlens.evaluate data/pilot/measurements.csv --out results/check
+
+`results/pilot/` and `results/pilot_measurements.csv` are kept unchanged as the Stage 2 results.
+
 Frozen values:
 - FlowLens z cut-off: **z = 3.5** (a measurement is flagged when z > 3.5)
 - Minimum spreads: **5 ms** for times, **1 packet** for `retx_count`
-- A resent SYN always counts as loss evidence
+- A resent SYN or a resent DNS query always counts as loss evidence
+- DNS is scored after taking off one RTT and any resend wait
 - Fewer than 5 healthy reference values: FlowLens uses the built-in healthy values
-- Healthy reference for the final experiments: `--reference results/pilot_measurements.csv`
+- Healthy reference for the final experiments: `--reference results/exp1_ref_measurements.csv`
+  (200 healthy captures in `data/exp1_ref`, recorded on 30 Nov; not used for tuning or testing)
 - B1 limits (unchanged): DNS > **200 ms**, RTT > **100 ms**, server wait > **300 ms**, **any retransmission** (1 or more) is loss
 
 ## Folders

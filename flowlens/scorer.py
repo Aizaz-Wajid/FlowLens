@@ -5,11 +5,15 @@
 2. For a new transaction, compute a robust z-score per measurement:
        z = (x - median) / spread,   spread = max(1.4826 * MAD, MIN_SPREAD)
 3. A measurement is flagged when z > z_limit (default 3.5).
-   A retransmitted SYN is always loss evidence (healthy setups never resend it).
+   A resent SYN or a resent DNS query is always loss evidence (healthy
+   setups never resend them).
 4. Each flagged cause gets the share of the total time it is responsible
    for; the biggest share is the main cause.
 5. If DNS was not seen in the capture, DNS is "not enough evidence",
    never "fast".
+6. DNS is scored on the time it took beyond one round trip and beyond any
+   wait to resend a lost query (see dns_extra), so a long path or a lost
+   DNS packet is not also blamed on DNS.
 """
 import csv
 import os
@@ -33,7 +37,7 @@ MIN_HEALTHY = 5         # fewer healthy values than this -> use built-in default
 NO_EVIDENCE = "not enough evidence"
 
 # Built-in healthy values (seconds), from the lab's healthy captures.
-# MAD 0 means "use MIN_SPREAD".
+# MAD 0 means "use MIN_SPREAD".  For dns_s the value is dns_extra(), not raw DNS time.
 DEFAULT_REFERENCE = {
     "dns_s":         (0.003, 0.0),
     "rtt_s":         (0.001, 0.0),
@@ -55,6 +59,26 @@ def _dns_seen(row):
     return v is True or str(v).lower() == "true"
 
 
+def dns_extra(row):
+    """DNS time that neither a long path nor a lost packet explains:
+    dns_s minus the wait before a lost query was resent, minus one RTT
+    (the DNS question and answer cross the path once).
+    None if no DNS lookup was seen."""
+    if not _dns_seen(row):
+        return None
+    dns = _num(row.get("dns_s"))
+    if dns is None:
+        return None
+    wait = _num(row.get("dns_retx_time_s")) or 0.0
+    rtt = _num(row.get("rtt_s")) or 0.0
+    return max(0.0, dns - wait - rtt)
+
+
+def scored_value(col, row):
+    """The value FlowLens scores for one measurement column."""
+    return dns_extra(row) if col == "dns_s" else _num(row.get(col))
+
+
 def fit_reference(healthy_rows, min_count=MIN_HEALTHY):
     """Median and MAD of each measurement over healthy rows.
     Returns {column: (median, mad)}.  Falls back to DEFAULT_REFERENCE (with a
@@ -64,7 +88,7 @@ def fit_reference(healthy_rows, min_count=MIN_HEALTHY):
         rows = healthy_rows
         if col == "dns_s":
             rows = [r for r in rows if _dns_seen(r)]   # unseen DNS is not 0 ms
-        vals = [v for v in (_num(r.get(col)) for r in rows) if v is not None]
+        vals = [v for v in (scored_value(col, r) for r in rows) if v is not None]
         if len(vals) < min_count:
             print(f"warning: only {len(vals)} healthy value(s) for {col} "
                   f"(need {min_count}); using built-in defaults", file=sys.stderr)
@@ -112,14 +136,18 @@ def time_cost(cause, row):
     delay: RTT counts twice (one round trip for the handshake, one for the
            request).
     loss:  time spent resending data, plus the extra setup time when the
-           SYN had to be resent (setup_s minus one RTT)."""
+           SYN had to be resent (setup_s minus one RTT), plus the wait
+           before a lost DNS query was resent.
+    dns:   DNS time beyond one RTT and beyond that resend wait (dns_extra)."""
     val = lambda col: _num(row.get(col)) or 0.0
     if cause == "delay":
         return 2 * val("rtt_s")
     if cause == "loss":
         extra_setup = max(0.0, val("setup_s") - val("rtt_s")) if val("syn_retx") else 0.0
-        return val("retx_time_s") + extra_setup
-    return val({"dns": "dns_s", "server": "server_wait_s"}[cause])
+        return val("retx_time_s") + extra_setup + val("dns_retx_time_s")
+    if cause == "dns":
+        return dns_extra(row) or 0.0
+    return val("server_wait_s")
 
 
 def diagnose(row, ref, z_limit=3.5):
@@ -127,20 +155,21 @@ def diagnose(row, ref, z_limit=3.5):
         cause    main cause ('healthy', 'dns', 'delay', 'server', 'loss')
         flagged  all flagged causes, biggest share first
         z        {column: z-score or None}
+        x        {column: the value that was scored, or None}
         share    {cause: share of total time} for flagged causes
         dns      'ok', 'flagged' or 'not enough evidence'
     """
-    z, flagged = {}, set()
+    z, xs, flagged = {}, {}, set()
     for col, cause in CAUSE_OF.items():
-        x = _num(row.get(col))
-        if x is None or (col == "dns_s" and not _dns_seen(row)):
+        x = xs[col] = scored_value(col, row)    # None if not measured / DNS not seen
+        if x is None:
             z[col] = None
             continue
         z[col] = robust_z(x, *ref[col], min_spread=MIN_SPREAD_OF[col])
         if z[col] > z_limit:
             flagged.add(cause)
-    if (_num(row.get("syn_retx")) or 0) > 0:
-        flagged.add("loss")                      # a resent SYN is loss evidence
+    if (_num(row.get("syn_retx")) or 0) > 0 or (_num(row.get("dns_retx")) or 0) > 0:
+        flagged.add("loss")                      # a resent SYN or DNS query is loss evidence
 
     if not _dns_seen(row):
         dns_status = NO_EVIDENCE
@@ -148,10 +177,12 @@ def diagnose(row, ref, z_limit=3.5):
         dns_status = "flagged" if "dns" in flagged else "ok"
 
     if not flagged:
-        return {"cause": "healthy", "flagged": [], "z": z, "share": {}, "dns": dns_status}
+        return {"cause": "healthy", "flagged": [], "z": z, "x": xs, "share": {},
+                "dns": dns_status}
 
     costs = {cause: time_cost(cause, row) for cause in flagged}
     total = _num(row.get("total_s")) or sum(costs.values())
     share = {cause: (c / total if total else 0.0) for cause, c in costs.items()}
     order = sorted(share, key=share.get, reverse=True)
-    return {"cause": order[0], "flagged": order, "z": z, "share": share, "dns": dns_status}
+    return {"cause": order[0], "flagged": order, "z": z, "x": xs, "share": share,
+            "dns": dns_status}

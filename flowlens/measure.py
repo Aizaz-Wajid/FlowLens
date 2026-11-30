@@ -7,7 +7,7 @@ transaction with the columns agreed in the README (Table 1 of the proposal).
 from .pcapread import read_pcap, SYN, ACK, RST
 
 COLUMNS = ["capture_id", "flow_id", "server", "dns_s", "dns_observable",
-           "rtt_s", "setup_s", "ttfb_s", "server_wait_s", "retx_count",
+           "dns_retx", "dns_retx_time_s", "rtt_s", "setup_s", "ttfb_s", "server_wait_s", "retx_count",
            "retx_time_s", "syn_retx", "transfer_s", "total_s", "bytes"]
 
 M32 = 2 ** 32
@@ -30,9 +30,18 @@ def _merge_len(intervals):
 
 def _dns_lookups(pkts):
     """Pair DNS queries with responses.  Returns a list of
-    (name, first_query_t, response_t, answered) ordered by response time."""
+    (name, first_query_t, response_t, answered, resends, resend_wait_s)
+    ordered by response time.
+
+    resends        how many times the client sent the query again before the
+                   answer came.  The client only does this after its timeout
+                   (5 s by default), so a resend means a DNS packet was lost.
+    resend_wait_s  first query -> last resend: the time lost to that loss.
+    """
     queries = {}          # (client ip, client port, id, name) -> first query time
     by_name_first = {}    # name -> first query time not yet answered (retries counted once)
+    by_name_last = {}     # name -> latest query time not yet answered
+    by_name_count = {}    # name -> number of queries sent and not yet answered
     out = []
     for p in pkts:
         if p.dns_id is None or p.dns_qname is None:
@@ -42,11 +51,16 @@ def _dns_lookups(pkts):
         if p.dns_qr == 0:
             queries.setdefault((p.src, p.sport, p.dns_id, p.dns_qname), p.t)
             by_name_first.setdefault(p.dns_qname, p.t)
+            by_name_last[p.dns_qname] = p.t
+            by_name_count[p.dns_qname] = by_name_count.get(p.dns_qname, 0) + 1
         else:
             key = (p.dst, p.dport, p.dns_id, p.dns_qname)
             if key in queries:
                 start = by_name_first.pop(p.dns_qname, queries[key])
-                out.append((p.dns_qname, start, p.t, (p.dns_ancount or 0) > 0))
+                last = by_name_last.pop(p.dns_qname, start)
+                resends = by_name_count.pop(p.dns_qname, 1) - 1
+                out.append((p.dns_qname, start, p.t, (p.dns_ancount or 0) > 0,
+                            resends, last - start))
                 del queries[key]
     return out
 
@@ -120,9 +134,11 @@ def measure_flow(fp, lookups, capture_id, flow_id):
     # ---- DNS lookup that led to this connection ----
     before = [l for l in lookups if l[2] <= syn.t and l[3]]
     if before:
-        name, q_t, r_t, _ = before[-1]
+        name, q_t, r_t, _, resends, resend_wait = before[-1]
         row["dns_s"] = r_t - q_t
         row["dns_observable"] = True
+        row["dns_retx"] = resends               # resent queries (loss evidence)
+        row["dns_retx_time_s"] = resend_wait    # part of dns_s spent waiting to resend
         start = q_t
     else:
         row["dns_observable"] = False     # cached / not captured: NOT zero delay

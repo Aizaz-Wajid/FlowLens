@@ -265,11 +265,13 @@ with c2:
 with st.expander("FlowLens z-scores (how far each measurement is from healthy)"):
     st.dataframe(pd.DataFrame({
         "Measurement": list(fl["z"]),
-        "Value": [row.get(c) for c in fl["z"]],
+        "Value": [fl["x"].get(c) for c in fl["z"]],
         "z-score": [None if z is None else round(z, 1) for z in fl["z"].values()],
     }), hide_index=True)
     st.caption("A z-score above 3.5 is flagged. Empty = not measured "
-               "(e.g. DNS not observable). A resent SYN always counts as loss.")
+               "(e.g. DNS not observable). DNS is scored after taking off one RTT "
+               "and any wait to resend a lost query. A resent SYN or DNS query "
+               "always counts as loss.")
 
 # ---- delay breakdown ----
 st.subheader("Where the time went")
