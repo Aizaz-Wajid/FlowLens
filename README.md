@@ -46,6 +46,31 @@ Every capture in the tested set, including its healthy ones, is used only for te
 - If the reference has fewer than 5 healthy captures, FlowLens prints a warning and uses built-in healthy values instead.
 - Without `--reference`, nothing changes: the pilot results stay as they are.
 
+## Frozen limits for final experiments
+These limits were chosen using only `results/pilot_measurements.csv`, and they stay fixed for the final experiments.
+FlowLens learned "healthy" from the pilot set's 20 healthy captures.
+It was scored on 79 captures (run0041 was left out: it is a loss capture in which no loss was seen).
+
+| FlowLens z cut-off | Top-1 accuracy | False alarms on healthy |
+|---|---|---|
+| 2.5 | 77/79 = 97.5% | 0/20 |
+| 3.0 | 77/79 = 97.5% | 0/20 |
+| **3.5** | **77/79 = 97.5%** | **0/20** |
+| 4.0 | 77/79 = 97.5% | 0/20 |
+
+All four cut-offs flag exactly the same causes on every pilot capture.
+The pilot set is far from any of them: the highest z-score on a healthy capture is 0.18, and every problem capture has a z-score above 10.
+The two errors (run0030 and run0060: loss diagnosed as dns) do not depend on the cut-off.
+Because accuracy and false alarms tie, **3.5** is kept: it is the value from the proposal, and it is already the default in `scorer.py`, `run.py` and the dashboard.
+
+Frozen values:
+- FlowLens z cut-off: **3.5** (a measurement is flagged when z > 3.5)
+- Smallest spread: 5 ms for times, 1 packet for `retx_count`
+- A resent SYN always counts as loss evidence
+- Fewer than 5 healthy reference values: FlowLens uses the built-in healthy values
+- Healthy reference for the final experiments: `--reference results/pilot_measurements.csv`
+- B1 limits (unchanged): DNS > 200 ms, RTT > 100 ms, server wait > 300 ms, retransmissions ≥ 1
+
 ## Folders
 - flowlens/ : pcap reader, measurements, baseline B1, FlowLens (scorer.py)
 - dashboard.py : Streamlit dashboard for one capture
