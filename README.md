@@ -25,6 +25,8 @@ Captures recorded before 1 Dec used netem on the server (`data/old_lab_*`) and a
     sudo ./lab/run_healthy.sh exp1_ref 200                   # 200 healthy captures
     python -m flowlens.run data/pilot                        # measure + B1 + FlowLens + scores
     python -m flowlens.evaluate data/pilot/measurements.csv # B1 vs FlowLens: F1, false alarms, McNemar
+    scripts/final_eval.sh                                    # final: results/<exp>_measurements.csv -> results/final/
+    scripts/final_eval.sh --dry-run                          # check it on the pilot -> results/final/dry_run/
 
 ## Dashboard
     source ~/flenv/bin/activate

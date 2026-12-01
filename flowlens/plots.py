@@ -1,11 +1,14 @@
 """Make result plots from a measurements.csv.
 
 Usage:
-    python -m flowlens.plots data/test/measurements.csv [--out results]
+    python -m flowlens.plots data/test/measurements.csv [--out results] [--reference CSV]
 
 Captures are chosen the same way as flowlens.evaluate: one row per capture
 (the flow with the most bytes); no-truth captures and loss captures with no
 observed loss are left out.
+
+With --reference, FlowLens is re-run on every capture, learning "healthy"
+only from that CSV's healthy captures (same as flowlens.evaluate --reference).
 
 Writes to the output folder (default: results/):
     delay_breakdown.png  average delay parts per truth problem
@@ -27,6 +30,7 @@ import matplotlib.ticker
 import pandas as pd
 
 from flowlens.evaluate import loss_unobserved, clock_jump
+from flowlens.scorer import fit_reference, load_reference, same_file, diagnose as fl_diagnose
 
 PROBLEMS = ["healthy", "dns", "delay", "server", "loss"]
 
@@ -193,13 +197,28 @@ def main(argv=None):
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("csv", help="path to measurements.csv")
     p.add_argument("--out", default="results", help="output folder")
+    p.add_argument("--reference", metavar="CSV",
+                   help="learn FlowLens 'healthy' only from this CSV's healthy captures; "
+                        "FlowLens is re-run instead of using the fl column")
     args = p.parse_args(argv)
+    for path in [args.csv] + ([args.reference] if args.reference else []):
+        if not Path(path).is_file():
+            p.error(f"file not found: {path}")
+    if args.reference and same_file(args.reference, args.csv):
+        p.error("--reference must be a different set from the CSV being scored")
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
     df = pd.read_csv(args.csv)
     main_df, skipped = main_transactions(df)
+    if args.reference:
+        ref_rows = load_reference(args.reference)
+        ref = fit_reference(ref_rows)
+        records = main_df.astype(object).where(main_df.notna(), None).to_dict("records")
+        main_df["fl"] = [fl_diagnose(r, ref)["cause"] for r in records]   # NaN -> None first
+        print(f"FlowLens re-run with reference: {len(ref_rows)} healthy captures "
+              f"from {args.reference}")
 
     plot_delay_breakdown(main_df, out / "delay_breakdown.png")
     saved = ["delay_breakdown.png"]
