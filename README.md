@@ -23,10 +23,34 @@ Captures recorded before 1 Dec used netem on the server (`data/old_lab_*`) and a
     sudo ./lab/run_one.sh test run001 dns high small         # one labelled capture
     sudo ./lab/run_batch.sh pilot 5 small                    # 5 healthy + 60 faulty captures
     sudo ./lab/run_healthy.sh exp1_ref 200                   # 200 healthy captures
+    sudo ./lab/run_one.sh test pair01 dns+loss high+low large  # two problems: dns high, loss low
+    sudo ./lab/run_one.sh test cache01 delay med large cached  # repeat visit: no DNS lookup
     python -m flowlens.run data/pilot                        # measure + B1 + FlowLens + scores
     python -m flowlens.evaluate data/pilot/measurements.csv # B1 vs FlowLens: F1, false alarms, McNemar
     scripts/final_eval.sh                                    # final: results/<exp>_measurements.csv -> results/final/
     scripts/final_eval.sh --dry-run                          # check it on the pilot -> results/final/dry_run/
+
+## Final experiments: how to reproduce
+Run from the repository folder, after `sudo ./lab/lab_setup.sh`.
+FlowLens learns "healthy" only from `results/exp1_ref_measurements.csv`; no tested capture is used for that.
+
+    sudo ./lab/run_healthy.sh exp1_test 200 small s1_      # Exp 1: 200 healthy; run 4 times at different
+    sudo ./lab/run_healthy.sh exp1_test 200 small s2_      #        times of day (s1_ ... s4_) = 800 healthy
+    sudo ./lab/run_batch.sh exp2 20 small                  # Exp 2: 20 healthy + 240 single-problem (4 x 3 x 20)
+    sudo ./lab/run_pairs.sh exp3 10                        # Exp 3: 120 two-problem (6 pairs x 2 x 10)
+    sudo ./lab/run_batch.sh exp4 5 large                   # Exp 4: 5 healthy + 60 single-problem, 5 MB download
+    sudo ./lab/run_cached.sh exp4 5                        #        + 20 repeat visits with cached DNS
+
+    for e in exp1_test exp2 exp3 exp4; do
+      python -m flowlens.run data/$e --reference results/exp1_ref_measurements.csv
+      cp data/$e/measurements.csv results/${e}_measurements.csv
+    done
+    scripts/final_eval.sh                                  # -> results/final/<exp>/ and results/final/summary.md
+
+Expected output: one folder per experiment in `results/final/` (accuracy, F1, false alarms, McNemar, graphs)
+and one table for all experiments in `results/final/summary.md`.
+In Experiment 3 the answer file names both problems, main (high-severity) one first, e.g. `loss+dns`;
+a diagnosis counts as correct when FlowLens names either of them.
 
 ## Dashboard
     source ~/flenv/bin/activate
@@ -39,7 +63,7 @@ If that page does not load, run `hostname -I` in WSL and open `http://<first add
 - For the main transaction, the page shows the FlowLens main cause, the ranked causes with their share of the time, and the B1 answer next to it.
 - A stacked bar shows where the time went, and a table lists every transaction.
 - When no DNS lookup was captured, the page says **DNS: not enough evidence** instead of treating DNS as fast.
-- FlowLens learns "healthy" from the pilot set by default. You can choose another reference in the sidebar.
+- FlowLens learns "healthy" from `results/exp1_ref_measurements.csv` by default. You can choose another reference in the sidebar.
 
 ## Learning "healthy" from a separate set (--reference)
 FlowLens decides that something is slow by comparing it with healthy captures.

@@ -6,7 +6,7 @@ then open http://localhost:8501 in a browser.
 
 The file list comes from data/ (or the folder in the FLOWLENS_DATA environment
 variable).  FlowLens learns what "healthy" looks like from the reference
-chosen in the sidebar (default: the pilot set's healthy captures).
+chosen in the sidebar (default: the exp1_ref healthy captures).
 """
 import glob
 import hashlib
@@ -25,7 +25,7 @@ from flowlens.scorer import (DEFAULT_REFERENCE, MIN_HEALTHY, NO_EVIDENCE,
                              same_file)
 
 DATA_DIR = os.environ.get("FLOWLENS_DATA", "data")
-DEFAULT_REF = "results/pilot_measurements.csv"
+DEFAULT_REF = "results/exp1_ref_measurements.csv"
 BUILTIN = "Built-in healthy values"
 
 # Delay parts of one transaction.  Together they add up to the transaction's
