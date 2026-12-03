@@ -1,23 +1,23 @@
 FlowLens re-run with reference: 200 healthy captures from results/exp1_ref_measurements.csv
-788 captures scored (788 healthy), 0 left out: -
+785 captures scored (785 healthy), 0 left out: -
 
 method    cause      n  TP  FP  FN  prec recall    F1
-B1        healthy  788 788   0   0  1.00   1.00  1.00
+B1        healthy  785 785   0   0  1.00   1.00  1.00
 B1        dns        0   0   0   0  0.00   0.00  0.00
 B1        delay      0   0   0   0  0.00   0.00  0.00
 B1        server     0   0   0   0  0.00   0.00  0.00
 B1        loss       0   0   0   0  0.00   0.00  0.00
-FlowLens  healthy  788 788   0   0  1.00   1.00  1.00
+FlowLens  healthy  785 785   0   0  1.00   1.00  1.00
 FlowLens  dns        0   0   0   0  0.00   0.00  0.00
 FlowLens  delay      0   0   0   0  0.00   0.00  0.00
 FlowLens  server     0   0   0   0  0.00   0.00  0.00
 FlowLens  loss       0   0   0   0  0.00   0.00  0.00
 
 method    top-1 accuracy (95% CI)      false alarms on healthy (95% CI)
-B1        788/788 = 100.0% [100%, 100%]     0/788 =   0.0% [0%, 0%]
-FlowLens  788/788 = 100.0% [100%, 100%]     0/788 =   0.0% [0%, 0%]
+B1        785/785 = 100.0% [100%, 100%]     0/785 =   0.0% [0%, 0%]
+FlowLens  785/785 = 100.0% [100%, 100%]     0/785 =   0.0% [0%, 0%]
 
-McNemar B1 vs FlowLens: both right 788, only B1 right 0, only FlowLens right 0, both wrong 0
+McNemar B1 vs FlowLens: both right 785, only B1 right 0, only FlowLens right 0, both wrong 0
   exact test, p = 1.0000  (not significant at 0.05)
 
 Saved to results/final/exp1_test/: eval_per_cause.csv, eval_summary.csv, eval_mcnemar.csv

@@ -1,5 +1,5 @@
 cause,precision,recall,f1,support
-healthy,1.000,1.000,1.000,788
+healthy,1.000,1.000,1.000,785
 dns,0.000,0.000,0.000,0
 delay,0.000,0.000,0.000,0
 server,0.000,0.000,0.000,0
