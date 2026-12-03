@@ -1,0 +1,23 @@
+FlowLens re-run with reference: 200 healthy captures from results/exp1_ref_measurements.csv
+260 captures scored (20 healthy), 0 left out: -
+
+method    cause      n  TP  FP  FN  prec recall    F1
+B1        healthy   20  20  60   0  0.25   1.00  0.40
+B1        dns       60  40   0  20  1.00   0.67  0.80
+B1        delay     60  40   0  20  1.00   0.67  0.80
+B1        server    60  40   0  20  1.00   0.67  0.80
+B1        loss      60  60   0   0  1.00   1.00  1.00
+FlowLens  healthy   20  20   0   0  1.00   1.00  1.00
+FlowLens  dns       60  60   0   0  1.00   1.00  1.00
+FlowLens  delay     60  60   0   0  1.00   1.00  1.00
+FlowLens  server    60  60   0   0  1.00   1.00  1.00
+FlowLens  loss      60  60   0   0  1.00   1.00  1.00
+
+method    top-1 accuracy (95% CI)      false alarms on healthy (95% CI)
+B1        200/260 =  76.9% [71%, 82%]     0/20  =   0.0% [0%, 16%]
+FlowLens  260/260 = 100.0% [99%, 100%]     0/20  =   0.0% [0%, 16%]
+
+McNemar B1 vs FlowLens: both right 200, only B1 right 0, only FlowLens right 60, both wrong 0
+  chi2 test, p < 0.0001  (difference is significant at 0.05)
+
+Saved to results/final/exp2/: eval_per_cause.csv, eval_summary.csv, eval_mcnemar.csv

@@ -1,0 +1,60 @@
+FlowLens re-run with reference: 200 healthy captures from results/exp1_ref_measurements.csv
+97 captures (main transaction each), 23 left out: pair0008, pair0012, pair0017, pair0021, pair0027, pair0031, pair0032, pair0034, pair0044, pair0045, pair0050, pair0069, pair0077, pair0079, pair0084, pair0087, pair0092, pair0095, pair0103, pair0105, pair0115, pair0118, pair0120
+
+Confusion matrix (rows = truth, columns = B1):
+b1            healthy  dns  delay  server  loss  delay+dns  delay+loss  delay+server  dns+delay  dns+loss  dns+server  loss+delay  loss+dns  loss+server  server+delay  server+dns  server+loss
+truth                                                                                                                                                                                          
+healthy             0    0      0       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+dns                 0    0      0       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+delay               0    0      0       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+server              0    0      0       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+loss                0    0      0       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+delay+dns           0    0     10       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+delay+loss          0    0      0       0     5          0           0             0          0         0           0           0         0            0             0           0            0
+delay+server        0    0     10       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+dns+delay           0   10      0       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+dns+loss            0    0      0       0    10          0           0             0          0         0           0           0         0            0             0           0            0
+dns+server          0   10      0       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+loss+delay          0    0      0       0    10          0           0             0          0         0           0           0         0            0             0           0            0
+loss+dns            0    0      0       0     1          0           0             0          0         0           0           0         0            0             0           0            0
+loss+server         0    0      0       0     1          0           0             0          0         0           0           0         0            0             0           0            0
+server+delay        0    0      0      10     0          0           0             0          0         0           0           0         0            0             0           0            0
+server+dns          1    0      0       9     0          0           0             0          0         0           0           0         0            0             0           0            0
+server+loss         0    0      0       0    10          0           0             0          0         0           0           0         0            0             0           0            0 
+
+  cause  precision  recall    f1  support
+healthy      0.000   0.000 0.000        0
+    dns      0.000   0.000 0.000        0
+  delay      0.000   0.000 0.000        0
+ server      0.000   0.000 0.000        0
+   loss      0.000   0.000 0.000        0 
+
+Confusion matrix (rows = truth, columns = FlowLens):
+fl            healthy  dns  delay  server  loss  delay+dns  delay+loss  delay+server  dns+delay  dns+loss  dns+server  loss+delay  loss+dns  loss+server  server+delay  server+dns  server+loss
+truth                                                                                                                                                                                          
+healthy             0    0      0       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+dns                 0    0      0       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+delay               0    0      0       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+server              0    0      0       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+loss                0    0      0       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+delay+dns           0    0     10       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+delay+loss          0    0      0       0     5          0           0             0          0         0           0           0         0            0             0           0            0
+delay+server        0    0     10       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+dns+delay           0   10      0       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+dns+loss            0   10      0       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+dns+server          0   10      0       0     0          0           0             0          0         0           0           0         0            0             0           0            0
+loss+delay          0    0      0       0    10          0           0             0          0         0           0           0         0            0             0           0            0
+loss+dns            0    0      0       0     1          0           0             0          0         0           0           0         0            0             0           0            0
+loss+server         0    0      0       0     1          0           0             0          0         0           0           0         0            0             0           0            0
+server+delay        0    0      0      10     0          0           0             0          0         0           0           0         0            0             0           0            0
+server+dns          0    1      0       9     0          0           0             0          0         0           0           0         0            0             0           0            0
+server+loss         0    0      0      10     0          0           0             0          0         0           0           0         0            0             0           0            0 
+
+  cause  precision  recall    f1  support
+healthy      0.000   0.000 0.000        0
+    dns      0.000   0.000 0.000        0
+  delay      0.000   0.000 0.000        0
+ server      0.000   0.000 0.000        0
+   loss      0.000   0.000 0.000        0 
+
+Saved to results/final/exp3/: delay_breakdown.png, b1_confusion.png, b1_scores.csv, fl_confusion.png, fl_scores.csv, f1_compare.png

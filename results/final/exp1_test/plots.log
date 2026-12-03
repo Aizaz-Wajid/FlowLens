@@ -1,0 +1,36 @@
+FlowLens re-run with reference: 200 healthy captures from results/exp1_ref_measurements.csv
+788 captures (main transaction each), 0 left out: -
+
+Confusion matrix (rows = truth, columns = B1):
+b1       healthy  dns  delay  server  loss
+truth                                     
+healthy      788    0      0       0     0
+dns            0    0      0       0     0
+delay          0    0      0       0     0
+server         0    0      0       0     0
+loss           0    0      0       0     0 
+
+  cause  precision  recall    f1  support
+healthy      1.000   1.000 1.000      788
+    dns      0.000   0.000 0.000        0
+  delay      0.000   0.000 0.000        0
+ server      0.000   0.000 0.000        0
+   loss      0.000   0.000 0.000        0 
+
+Confusion matrix (rows = truth, columns = FlowLens):
+fl       healthy  dns  delay  server  loss
+truth                                     
+healthy      788    0      0       0     0
+dns            0    0      0       0     0
+delay          0    0      0       0     0
+server         0    0      0       0     0
+loss           0    0      0       0     0 
+
+  cause  precision  recall    f1  support
+healthy      1.000   1.000 1.000      788
+    dns      0.000   0.000 0.000        0
+  delay      0.000   0.000 0.000        0
+ server      0.000   0.000 0.000        0
+   loss      0.000   0.000 0.000        0 
+
+Saved to results/final/exp1_test/: delay_breakdown.png, b1_confusion.png, b1_scores.csv, fl_confusion.png, fl_scores.csv, f1_compare.png

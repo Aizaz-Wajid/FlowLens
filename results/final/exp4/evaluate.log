@@ -1,0 +1,23 @@
+FlowLens re-run with reference: 200 healthy captures from results/exp1_ref_measurements.csv
+65 captures scored (10 healthy), 20 left out: cached0002 (clock jump), cached0006 (clock jump), cached0010 (clock jump), cached0014 (clock jump), cached0016 (clock jump), cached0018 (clock jump), run0005 (clock jump), run0012 (clock jump), run0022 (clock jump), run0025 (clock jump), run0028 (clock jump), run0030 (clock jump), run0031 (clock jump), run0032 (clock jump), run0034 (clock jump), run0052 (clock jump), run0056 (clock jump), run0057 (clock jump), run0061 (clock jump), run0065 (clock jump)
+
+method    cause      n  TP  FP  FN  prec recall    F1
+B1        healthy   10  10  10   0  0.50   1.00  0.67
+B1        dns       15  10   0   5  1.00   0.67  0.80
+B1        delay      6   0   0   6  0.00   0.00  0.00
+B1        server    20  12   0   8  1.00   0.60  0.75
+B1        loss      14  14   9   0  0.61   1.00  0.76
+FlowLens  healthy   10  10   1   0  0.91   1.00  0.95
+FlowLens  dns       15  15   0   0  1.00   1.00  1.00
+FlowLens  delay      6   5   0   1  1.00   0.83  0.91
+FlowLens  server    20  19   0   1  1.00   0.95  0.97
+FlowLens  loss      14  14   1   0  0.93   1.00  0.97
+
+method    top-1 accuracy (95% CI)      false alarms on healthy (95% CI)
+B1         46/65  =  70.8% [59%, 80%]     0/10  =   0.0% [0%, 28%]
+FlowLens   63/65  =  96.9% [89%, 99%]     0/10  =   0.0% [0%, 28%]
+
+McNemar B1 vs FlowLens: both right 46, only B1 right 0, only FlowLens right 17, both wrong 2
+  exact test, p < 0.0001  (difference is significant at 0.05)
+
+Saved to results/final/exp4/: eval_per_cause.csv, eval_summary.csv, eval_mcnemar.csv
